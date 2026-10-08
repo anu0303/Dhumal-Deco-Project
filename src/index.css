@@ -2,6 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ✅ Brand base styles */
+@layer base {
+  body {
+    @apply bg-ivory text-ink font-sans antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display tracking-tight;
+  }
+}
+
+@layer components {
+  /* Small gold label above section titles */
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.2em] text-gold-700;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-purple-700 px-6 py-3 font-medium text-white shadow-soft transition hover:bg-purple-800;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-purple-700 px-6 py-3 font-medium text-purple-700 transition hover:bg-purple-50;
+  }
+}
+
 input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0;
   display: none;
@@ -25,4 +49,46 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .modal-animate {
   animation: popup 0.2s ease;
+}
+
+/* Pop-up messages (react-toastify) — modern white cards.
+   ".Toastify" in front makes these win over the library's own stylesheet. */
+.Toastify .Toastify__toast-container {
+  width: auto;
+  max-width: min(420px, calc(100vw - 32px));
+}
+.Toastify .Toastify__toast {
+  min-height: 0;
+  margin-bottom: 10px;
+  padding: 12px 16px;
+  gap: 12px;
+  align-items: flex-start;
+  background: #fff;
+  color: #2b2233;
+  border: 1px solid rgba(76, 29, 149, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px -10px rgba(46, 16, 101, 0.25), 0 2px 6px rgba(0, 0, 0, 0.04);
+  font-family: Poppins, ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+}
+.Toastify .Toastify__toast-icon {
+  width: 20px;
+  margin: 1px 0 0;
+  flex-shrink: 0;
+}
+@media only screen and (max-width: 480px) {
+  .Toastify .Toastify__toast-container {
+    width: auto;
+    max-width: none;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    padding: 0;
+    margin: 0;
+    transform: none;
+  }
+  .Toastify .Toastify__toast {
+    border-radius: 14px;
+    margin-bottom: 8px;
+  }
 }

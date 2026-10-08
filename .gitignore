@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets (Razorpay keys, email password, DB password)
+.env
+backend/.env
+
+# Photos uploaded by customers / the admin (kept on the server, not in GitHub)
+backend/uploads/
+Claude outputs/

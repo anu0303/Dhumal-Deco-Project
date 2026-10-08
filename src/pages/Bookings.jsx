@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API, adminFetch } from "../api";
 
 export default function Bookings() {
   const [bookings, setBookings] = useState([]);
@@ -6,7 +7,7 @@ export default function Bookings() {
   // ✅ Fetch bookings
   const fetchBookings = async () => {
     try {
-      const res = await fetch("http://localhost:5000/api/bookings");
+      const res = await adminFetch(`${API}/bookings`);
       const data = await res.json();
       setBookings(data);
     } catch (err) {
@@ -21,11 +22,11 @@ export default function Bookings() {
   // ✅ Delete booking
   const handleDelete = async (id) => {
     try {
-      await fetch(`http://localhost:5000/api/bookings/${id}`, {
+      await adminFetch(`${API}/bookings/${id}`, {
         method: "DELETE",
       });
 
-      alert("Deleted successfully ✅");
+      alert("Deleted successfully");
       fetchBookings(); // refresh
     } catch (err) {
       console.error("Delete error:", err);

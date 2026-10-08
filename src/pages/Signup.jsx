@@ -1,28 +1,59 @@
 import { useState } from "react";
-import { toast } from "react-toastify";
-import { Eye, EyeOff } from "lucide-react";
+import { toast } from "../utils/toast";
+import AuthLayout from "../components/AuthLayout";
+import { API } from "../api";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Eye, EyeOff, Check, X } from "lucide-react";
+import {
+  passwordRules,
+  validateName,
+  validateEmail,
+  validatePhone,
+  validatePassword,
+} from "../utils/validation";
 
 export default function Signup() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [form, setForm] = useState({
     name: "",
     email: "",
+    phone: "",
     password: "",
     confirmPassword: "",
   });
 
+  const [touched, setTouched] = useState({});
+  const [serverErrors, setServerErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState({});
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  // PASSWORD RULES
-  const rules = {
-    length: form.password.length >= 6,
-    upper: /[A-Z]/.test(form.password),
-    lower: /[a-z]/.test(form.password),
-    number: /\d/.test(form.password),
-    special: /[@$!%*?&]/.test(form.password),
+  const rules = passwordRules(form.password);
+  const strength = rules.filter((r) => r.ok).length;
+
+  // Live errors (shown once a field has been visited)
+  const errors = {
+    name: validateName(form.name),
+    email: validateEmail(form.email),
+    phone: validatePhone(form.phone),
+    password: validatePassword(form.password),
+    confirmPassword: !form.confirmPassword
+      ? "Please confirm your password"
+      : form.confirmPassword !== form.password
+      ? "Passwords do not match"
+      : "",
   };
 
-  const strength = Object.values(rules).filter(Boolean).length;
+  const fieldError = (f) => serverErrors[f] || (touched[f] ? errors[f] : "");
+
+  const update = (field, value) => {
+    setForm((f) => ({ ...f, [field]: value }));
+    setServerErrors((e) => ({ ...e, [field]: "" }));
+  };
+
+  const blur = (field) => setTouched((t) => ({ ...t, [field]: true }));
 
   const getStrengthColor = () => {
     if (strength <= 2) return "bg-red-400";
@@ -30,91 +61,84 @@ export default function Signup() {
     return "bg-green-500";
   };
 
-  const validateForm = () => {
-    let newErrors = {};
-
-    if (!form.name.trim()) {
-      newErrors.name = "Name is required";
-    }
-
-    if (!form.email.includes("@")) {
-      newErrors.email = "Enter a valid email";
-    }
-
-    if (strength < 5) {
-      newErrors.password = "Password is too weak";
-    }
-
-    if (form.password !== form.confirmPassword) {
-      newErrors.confirmPassword = "Passwords do not match";
-    }
-
-    setErrors(newErrors);
-
-    return Object.keys(newErrors).length === 0;
-  };
+  const inputClass = (f) =>
+    `w-full border p-3 rounded-lg outline-none focus:ring-2 ${
+      fieldError(f)
+        ? "border-red-400 focus:ring-red-200"
+        : touched[f] && !errors[f]
+        ? "border-green-400 focus:ring-green-100"
+        : "focus:ring-purple-200"
+    }`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!validateForm()) {
-      toast.error("Please fix the errors ❌");
+    // Show every error at once if the user clicks Sign Up early
+    setTouched({ name: true, email: true, phone: true, password: true, confirmPassword: true });
+    if (Object.values(errors).some(Boolean)) {
+      toast.error("A few details need fixing", "Check the highlighted fields");
       return;
     }
 
+    setSubmitting(true);
     try {
-      const res = await fetch("http://localhost:5000/api/users/signup", {
+      const res = await fetch(`${API}/users/signup`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(form),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          phone: form.phone,
+          password: form.password,
+        }),
       });
 
       const data = await res.json();
 
       if (res.ok) {
-        toast.success("Account created successfully 🎉");
-        localStorage.setItem("user", JSON.stringify(form));
-        window.location.href = "/";
+        // ✅ Account created — now confirm the email with the 6-digit code (then they're logged in)
+        toast.success("Check your inbox", "We've sent you a 6-digit code");
+        navigate("/verify-email", { state: { email: data.email, from: location.state } });
       } else {
-        toast.error(data.message || "Signup failed ❌");
+        setServerErrors(data.errors || {});
+        toast.error(data.message || "Signup failed");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Server error ❌");
+      toast.error("Something went wrong", "Please check your connection and try again");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f3eef7]">
-      <div className="bg-white p-8 rounded-xl shadow w-full max-w-md">
+  const FieldError = ({ f }) =>
+    fieldError(f) ? <p className="text-red-500 text-sm mt-1">{fieldError(f)}</p> : null;
 
-        <h2 className="text-2xl font-semibold mb-6 text-center">
+  return (
+    <AuthLayout image="bday-1st-1.jpg" quote="Every celebration deserves a beautiful setting.">
+
+        <h2 className="text-3xl text-purple-900 mb-1 text-center">
           Create Account
         </h2>
+        <p className="text-sm text-gray-500 text-center mb-6">
+          Book decorations for your events with DhumalDeco
+        </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
 
           {/* NAME */}
           <div>
             <input
               type="text"
               placeholder="Full Name"
-              className={`w-full border p-3 rounded-lg ${
-                errors.name ? "border-red-400" : ""
-              }`}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  name: e.target.value.replace(/[^A-Za-z\s]/g, ""),
-                })
-              }
-              required
+              autoComplete="name"
+              value={form.name}
+              maxLength={50}
+              className={inputClass("name")}
+              onChange={(e) => update("name", e.target.value.replace(/[^A-Za-z .'-]/g, ""))}
+              onBlur={() => blur("name")}
             />
-            {errors.name && (
-              <p className="text-red-500 text-sm mt-1">{errors.name}</p>
-            )}
+            <FieldError f="name" />
           </div>
 
           {/* EMAIL */}
@@ -122,17 +146,33 @@ export default function Signup() {
             <input
               type="email"
               placeholder="Email"
-              className={`w-full border p-3 rounded-lg ${
-                errors.email ? "border-red-400" : ""
-              }`}
-              onChange={(e) =>
-                setForm({ ...form, email: e.target.value })
-              }
-              required
+              autoComplete="email"
+              value={form.email}
+              className={inputClass("email")}
+              onChange={(e) => update("email", e.target.value.replace(/\s/g, ""))}
+              onBlur={() => blur("email")}
             />
-            {errors.email && (
-              <p className="text-red-500 text-sm mt-1">{errors.email}</p>
-            )}
+            <FieldError f="email" />
+          </div>
+
+          {/* PHONE */}
+          <div>
+            <div className="flex">
+              <span className="px-3 flex items-center border border-r-0 rounded-l-lg bg-gray-50 text-gray-500 text-sm">
+                +91
+              </span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                placeholder="Mobile Number"
+                autoComplete="tel-national"
+                value={form.phone}
+                className={`${inputClass("phone")} rounded-l-none`}
+                onChange={(e) => update("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                onBlur={() => blur("phone")}
+              />
+            </div>
+            <FieldError f="phone" />
           </div>
 
           {/* PASSWORD */}
@@ -141,83 +181,106 @@ export default function Signup() {
               <input
                 type={showPassword ? "text" : "password"}
                 placeholder="Password"
-                className={`w-full border p-3 rounded-lg ${
-                  errors.password ? "border-red-400" : ""
-                }`}
-                onChange={(e) =>
-                  setForm({ ...form, password: e.target.value })
-                }
-                required
+                autoComplete="new-password"
+                value={form.password}
+                maxLength={64}
+                className={`${inputClass("password")} pr-10`}
+                onChange={(e) => update("password", e.target.value)}
+                onBlur={() => blur("password")}
               />
-
-              <span
+              <button
+                type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-3 cursor-pointer text-gray-500"
+                className="absolute right-3 top-3 text-gray-500"
+                aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </span>
+              </button>
             </div>
 
             {/* STRENGTH BAR */}
             <div className="h-2 mt-2 rounded bg-gray-200">
               <div
-                className={`h-2 rounded ${getStrengthColor()}`}
-                style={{ width: `${(strength / 5) * 100}%` }}
+                className={`h-2 rounded transition-all ${getStrengthColor()}`}
+                style={{ width: `${(strength / rules.length) * 100}%` }}
               ></div>
             </div>
 
-            {errors.password && (
-              <p className="text-red-500 text-sm mt-1">{errors.password}</p>
+            {/* RULES CHECKLIST */}
+            {(form.password || touched.password) && (
+              <ul className="mt-2 space-y-1">
+                {rules.map((r) => (
+                  <li
+                    key={r.label}
+                    className={`flex items-center gap-2 text-xs ${r.ok ? "text-green-600" : "text-gray-500"}`}
+                  >
+                    {r.ok ? <Check size={14} /> : <X size={14} className="text-gray-400" />}
+                    {r.label}
+                  </li>
+                ))}
+              </ul>
             )}
+            {serverErrors.password && <FieldError f="password" />}
           </div>
 
           {/* CONFIRM PASSWORD */}
           <div>
-            <input
-              type="password"
-              placeholder="Confirm Password"
-              className={`w-full border p-3 rounded-lg ${
-                errors.confirmPassword ? "border-red-400" : ""
-              }`}
-              onChange={(e) =>
-                setForm({ ...form, confirmPassword: e.target.value })
-              }
-              required
-            />
-
-            {form.confirmPassword && (
-              <p
-                className={`text-sm mt-1 ${
-                  form.password === form.confirmPassword
-                    ? "text-green-600"
-                    : "text-red-500"
-                }`}
+            <div className="relative">
+              <input
+                type={showConfirm ? "text" : "password"}
+                placeholder="Confirm Password"
+                autoComplete="new-password"
+                value={form.confirmPassword}
+                className={`${inputClass("confirmPassword")} pr-10`}
+                onChange={(e) => update("confirmPassword", e.target.value)}
+                onBlur={() => blur("confirmPassword")}
+                onPaste={(e) => e.preventDefault()}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm(!showConfirm)}
+                className="absolute right-3 top-3 text-gray-500"
+                aria-label={showConfirm ? "Hide password" : "Show password"}
               >
-                {form.password === form.confirmPassword
-                  ? "Passwords match ✔"
-                  : "Passwords do not match"}
-              </p>
+                {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+
+            {form.confirmPassword && !errors.confirmPassword ? (
+              <p className="text-sm mt-1 text-green-600">Passwords match</p>
+            ) : (
+              <FieldError f="confirmPassword" />
             )}
           </div>
 
           {/* BUTTON */}
           <button
             type="submit"
-            className="w-full py-3 rounded-lg font-medium text-white bg-gradient-to-r from-purple-500 to-pink-500"
+            disabled={submitting}
+            className="btn-primary w-full disabled:opacity-60"
           >
-            Sign Up
+            {submitting && (
+              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            )}
+            {submitting ? "Creating account..." : "Sign Up"}
           </button>
 
         </form>
 
-        <p className="text-sm text-center mt-4">
-          Already have an account?{" "}
-          <a href="/login" className="text-purple-600">
-            Login
-          </a>
+        <p className="text-xs text-center text-gray-500 mt-4">
+          By signing up you agree to our{" "}
+          <Link to="/policy/terms" className="text-purple-600">Terms</Link>,{" "}
+          <Link to="/policy/refund" className="text-purple-600">Refund Policy</Link> and{" "}
+          <Link to="/policy/privacy" className="text-purple-600">Privacy Policy</Link>.
         </p>
 
-      </div>
-    </div>
+        <p className="text-sm text-center mt-4">
+          Already have an account?{" "}
+          <Link to="/login" state={location.state} className="text-purple-600">
+            Login
+          </Link>
+        </p>
+
+    </AuthLayout>
   );
 }
